@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Кибер-Прыгун: Неоновый Побег v10</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  body { background: #070812; color: #fff; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+  
+  /* Top HUD */
+  .hud {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    padding: 8px 14px; background: rgba(12, 15, 32, 0.92); border-bottom: 1px solid #1e2852;
+    gap: 8px; z-index: 10;
+  }
+  .profile-box {
+    display: flex; align-items: center; gap: 10px; background: #101633; padding: 5px 12px;
+    border-radius: 10px; border: 1px solid #283670; cursor: pointer;
+  }
+  .avatar-icon { font-size: 24px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; background: #1a2352; border-radius: 8px; }
+  .lvl-info { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
+  .lvl-text { font-size: 12px; font-weight: 700; color: #00f3ff; }
+  .xp-bar { width: 100%; height: 6px; background: #1c2447; border-radius: 4px; overflow: hidden; }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, #00f3ff, #b829ff); width: 0%; transition: width 0.2s; }
+
+  .currencies { display: flex; flex-wrap: wrap; gap: 8px; }
+  .curr-badge {
+    display: flex; align-items: center; gap: 5px; background: #101633; padding: 5px 10px;
+    border-radius: 8px; border: 1px solid #263366; font-size: 13px; font-weight: 700;
+  }
+
+  .nav-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn {
+    padding: 7px 12px; border: none; border-radius: 8px; font-weight: 700; font-size: 12px;
+    cursor: pointer; transition: 0.15s; color: #fff; background: #1c2654; border: 1px solid #32448f;
+  }
+  .btn:hover { filter: brightness(1.2); transform: translateY(-1px); }
+  .btn-cyan { background: linear-gradient(135deg, #0099cc, #00d4ff); color: #04101c; border: none; }
+  .btn-gold { background: linear-gradient(135deg, #d98200, #ffd000); color: #1a1000; border: none; }
+  .btn-purple { background: linear-gradient(135deg, #7918f2, #ac32e4); border: none; }
+  .btn-red { background: linear-gradient(135deg, #c9184a, #ff4d6d); border: none; }
+  .btn-green { background: linear-gradient(135deg, #1b9aaa, #06d6a0); color: #031a14; border: none; }
+
+  /* Game Canvas */
+  .game-wrap { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Ability Status Bar */
+  .ability-hud {
+    position: absolute; bottom: 16px; left: 16px; display: flex; flex-direction: column; gap: 6px;
+    background: rgba(10, 14, 30, 0.85); padding: 10px 14px; border-radius: 10px; border: 1px solid #2b3b7a;
+    pointer-events: none;
+  }
+  .ability-title { font-size: 13px; font-weight: 700; color: #00f3ff; }
+  .ability-hint { font-size: 11px; color: #a8b5e0; }
+  .ability-timer { font-size: 13px; font-weight: 800; color: #ffd000; }
+
+  /* Overlays & Modals */
+  .overlay {
+    position: absolute; inset: 0; background: rgba(6, 8, 18, 0.86); backdrop-filter: blur(5px);
+    display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px;
+  }
+  .hidden { display: none !important; }
+  .modal {
+    background: #0e132b; border: 1px solid #2e4085; border-radius: 16px; padding: 20px;
+    width: 100%; max-width: 760px; max-height: 88vh; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 0 35px rgba(0, 243, 255, 0.15);
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1f2b59; padding-bottom: 10px; }
+  .modal-header h2 { font-size: 20px; color: #00f3ff; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid #2a3975; background: #141c3d; color: #b8c4eb; cursor: pointer; font-weight: 700; font-size: 13px; }
+  .tab-btn.active { background: #00d4ff; color: #05111f; border-color: #00d4ff; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 10px; overflow-y: auto; padding-right: 4px; }
+  .card {
+    background: #131a38; border: 1px solid #26356e; border-radius: 12px; padding: 12px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .card.equipped { border-color: #06d6a0; box-shadow: 0 0 12px rgba(6, 214, 160, 0.25); }
+  .card-title { font-weight: 700; font-size: 14px; color: #fff; }
+  .card-desc { font-size: 12px; color: #9aa8d6; line-height: 1.35; }
+  .card-price { font-size: 12px; font-weight: 700; color: #ffd000; }
+
+  .exchange-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    background: #131a38; padding: 12px; border-radius: 10px; border: 1px solid #26356e; gap: 10px;
+  }
+  .input-box {
+    background: #0a0e21; border: 1px solid #2e4085; color: #fff; padding: 8px 10px; border-radius: 8px; font-size: 13px;
+  }
+  .toast {
+    position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
+    background: #00d4ff; color: #04101c; font-weight: 800; padding: 8px 18px;
+    border-radius: 20px; z-index: 50; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="hud">
+  <div class="profile-box" onclick="openShop('avatars')">
+    <div class="avatar-icon" id="hudAvatar">🤖</div>
+    <div class="lvl-info">
+      <div class="lvl-text">Ур. <span id="hudLvl">1</span> <span id="hudClanTag" style="color:#ffd000;"></span></div>
+      <div class="xp-bar"><div class="xp-fill" id="hudXpFill"></div></div>
+    </div>
+  </div>
+
+  <div class="currencies">
+    <div class="curr-badge">🪙 <span id="cCoins">0</span></div>
+    <div class="curr-badge">💎 <span id="cCrystals">0</span></div>
+    <div class="curr-badge">♦️ <span id="cRubies">0</span></div>
+    <div class="curr-badge">💠 <span id="cDiamonds">0</span></div>
+    <div class="curr-badge" style="color:#06d6a0;">x<span id="cMult">1</span></div>
+  </div>
+
+  <div class="nav-btns">
+    <button class="btn btn-gold" onclick="openModal('exchangeModal')">🔄 Обмен</button>
+    <button class="btn btn-cyan" onclick="openShop('skins')">🛒 Магазин</button>
+    <button class="btn btn-purple" onclick="openModal('clanModal')">🛡️ Кланы</button>
+    <button class="btn btn-red hidden" id="adminBtnHud" onclick="toggleCheatMenu()">⚙️ Чит-меню [F]</button>
+  </div>
+</div>
+
+<div class="game-wrap">
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="ability-hud">
+    <div class="ability-title">⚡ Способность: <span id="hudAbilityName">Без способности</span></div>
+    <div class="ability-hint">Активация: клавиша <b>У</b> (или <b>E</b>) <span id="adminKeyHint" class="hidden">| Чит-меню: <b>F</b> (<b>А</b>)</span></div>
+    <div class="ability-timer" id="hudAbilityState">Готово</div>
+  </div>
+
+  <!-- Start / Game Over Overlay -->
+  <div class="overlay" id="startOverlay">
+    <div class="modal" style="max-width:440px; text-align:center;">
+      <h1 style="font-size:26px; color:#00f3ff;" id="overlayTitle">КИБЕР-ПРЫГУН v10</h1>
+      <p style="font-size:14px; color:#b0bce6;" id="overlaySub">Прыжок и двойной прыжок: Пробел / W / Клик.<br>Активация способности: <b>У</b></p>
+      <div style="font-size:15px; font-weight:700; color:#ffd000;">Счёт: <span id="lastScore">0</span> | Рекорд: <span id="bestScore">0</span></div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:6px;">
+        <button class="btn btn-green" style="font-size:15px; padding:10px 24px;" onclick="startGame()">▶ ИГРАТЬ</button>
+        <button class="btn btn-cyan" onclick="openShop('abilities')">⚡ Способности</button>
+        <button class="btn btn-gold" onclick="openModal('exchangeModal')">🔄 Обмен</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop Modal -->
+  <div class="overlay hidden" id="shopModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>🛒 Магазин</h2>
+        <button class="btn btn-red" onclick="closeModals()">✕</button>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn" id="tab-skins" onclick="switchShopTab('skins')">Скины</button>
+        <button class="tab-btn" id="tab-abilities" onclick="switchShopTab('abilities')">Способности</button>
+        <button class="tab-btn" id="tab-auras" onclick="switchShopTab('auras')">Ауры</button>
+        <button class="tab-btn" id="tab-locations" onclick="switchShopTab('locations')">Локации</button>
+        <button class="tab-btn" id="tab-avatars" onclick="switchShopTab('avatars')">Аватарки</button>
+      </div>
+      <div class="grid" id="shopGrid"></div>
+    </div>
+  </div>
+
+  <!-- Exchange Modal -->
+  <div class="overlay hidden" id="exchangeModal">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-header">
+        <h2>🔄 Меню обмена валют</h2>
+        <button class="btn btn-red" onclick="closeModals()">✕</button>
+      </div>
+      <div class="exchange-row">
+        <div><b>100 🪙 Монет → 1 💎 Кристалл</b></div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-cyan" onclick="exchange('coins','crystals',1)">Обменять 1</button>
+          <button class="btn btn-gold" onclick="exchange('coins','crystals',-1)">Всё</button>
+        </div>
+      </div>
+      <div class="exchange-row">
+        <div><b>100 💎 Кристаллов → 1 ♦️ Рубин</b></div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-cyan" onclick="exchange('crystals','rubies',1)">Обменять 1</button>
+          <button class="btn btn-gold" onclick="exchange('crystals','rubies',-1)">Всё</button>
+        </div>
+      </div>
+      <div class="exchange-row">
+        <div><b>100 ♦️ Рубинов → 1 💠 Алмаз</b></div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-cyan" onclick="exchange('rubies','diamonds',1)">Обменять 1</button>
+          <button class="btn btn-gold" onclick="exchange('rubies','diamonds',-1)">Всё</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clan Modal -->
+  <div class="overlay hidden" id="clanModal">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <h2>🛡️ Кланы</h2>
+        <button class="btn btn-red" onclick="closeModals()">✕</button>
+      </div>
+      <div id="clanContent"></div>
+    </div>
+  </div>
+
+  <!-- Admin Cheat Menu Modal -->
+  <div class="overlay hidden" id="cheatModal">
+    <div class="modal" style="max-width:520px; border-color:#ff007f;">
+      <div class="modal-header">
+        <h2 style="color:#ff4d6d;">⚙️ ЧИТ-МЕНЮ АДМИНА [F / А]</h2>
+        <button class="btn btn-red" onclick="closeModals()">✕</button>
+      </div>
+      <div class="grid" style="grid-template-columns: 1fr 1fr;">
+        <button class="btn btn-gold" onclick="cheatCurrency('coins', 10000)">+10,000 🪙 Монет</button>
+        <button class="btn btn-cyan" onclick="cheatCurrency('crystals', 1000)">+1,000 💎 Кристаллов</button>
+        <button class="btn btn-red" onclick="cheatCurrency('rubies', 1000)">+1,000 ♦️ Рубинов</button>
+        <button class="btn btn-purple" onclick="cheatCurrency('diamonds', 1000)">+1,000 💠 Алмазов</button>
+        <button class="btn btn-green" onclick="cheatLevel(50)">+50 Уровней</button>
+        <button class="btn btn-green" onclick="cheatLevel(500)">Установить 500 Ур.</button>
+        <button class="btn btn-cyan" onclick="obstacles=[]; showToast('Все препятствия удалены!')">💥 Очистить препятствия</button>
+        <button class="btn btn-purple" onclick="toggleGodToggle()">🛡️ Вечный режим Бога: <span id="godToggleLbl">ВЫКЛ</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SKINS = [
+  { id: 'neon', name: 'Неон квадрат', desc: 'Классический неоновый бегун.', curr: 'coins', price: 0, color: '#00f3ff' },
+  { id: 'lava', name: 'Лавовый квадрат', desc: 'Пульсирует лавой и растекается по земле.', curr: 'coins', price: 100, color: '#ff4500' },
+  { id: 'gold', name: 'Золотой слиток', desc: 'Блестящий слиток чистого золота.', curr: 'coins', price: 500, color: '#ffd700' },
+  { id: 'skull', name: 'Череп', desc: 'Кибер-череп со светящимися глазницами.', curr: 'crystals', price: 10, color: '#e0e0e0' },
+  { id: 'water', name: 'Вода', desc: 'Сильно разливается при движении и брызжет.', curr: 'crystals', price: 50, color: '#00b4d8' },
+  { id: 'tech', name: 'Технологическая сущность', desc: 'Энерго-ядро с вращающимися орбитами.', curr: 'crystals', price: 100, color: '#b5179e' },
+  { id: 'ruby', name: 'Рубин', desc: 'Гранёный алый драгоценный камень.', curr: 'rubies', price: 5, color: '#ff0040' },
+  { id: 'emerald', name: 'Изумруд', desc: 'Яркий изумрудный кристалл.', curr: 'rubies', price: 50, color: '#00e676' },
+  { id: 'dino', name: 'Динозавр Гугл', desc: 'Легендарный пиксельный T-Rex.', curr: 'rubies', price: 75, color: '#8d99ae' },
+  { id: 'diamond', name: 'Алмаз', desc: 'Сияющий небесно-голубой бриллиант.', curr: 'diamonds', price: 1, color: '#48cae4' },
+  { id: 'god', name: 'Бог', desc: 'Божественная сущность с нимбом и крыльями.', curr: 'diamonds', price: 50, color: '#fff3b0' },
+  { id: 'admin', name: 'Админ', desc: 'Глючный владыка с короной.', curr: 'diamonds', price: 500, color: '#ff00ff' },
+  { id: 'samurai', name: 'Кибер-Самурай', desc: 'Открывается на 10 уровне.', reqLvl: 10, color: '#ff2a6d' },
+  { id: 'phantom', name: 'Плазменный Фантом', desc: 'Открывается на 50 уровне.', reqLvl: 50, color: '#7209b7' },
+  { id: 'titan', name: 'Звёздный Титан', desc: 'Открывается на 150 уровне.', reqLvl: 150, color: '#f77f00' },
+  { id: 'matrixlord', name: 'Владыка Матрицы', desc: 'Открывается на 500 уровне.', reqLvl: 500, color: '#00ff41' }
+];
+
+const ABILITIES = [
+  { id: 'none', name: 'Без способности', desc: 'Обычный забег без активных умений.', curr: 'coins', price: 0 },
+  { id: 'dash', name: 'Рывок', desc: 'Мгновенный рывок вперёд с неуязвимостью на 1.5 сек.', curr: 'coins', price: 100 },
+  { id: 'shield', name: 'Щит', desc: 'Защитный энерго-щит на 10 секунд.', curr: 'crystals', price: 5 },
+  { id: 'invis', name: 'Невидимый режим', desc: 'Невидимость и полный щит на 15 секунд.', curr: 'crystals', price: 25 },
+  { id: 'god_ab', name: 'Бог', desc: 'Рывок + Невидимость + Щит на 15 секунд.', curr: 'rubies', price: 50 },
+  { id: 'hacker', name: 'Хакер', desc: 'Убирает все препятствия на 30 сек + всё что и Бог.', curr: 'diamonds', price: 10 },
+  { id: 'admin_ab', name: 'Админ', desc: 'Все способности сразу + доступ к Чит-меню на клавишу F (А).', curr: 'diamonds', price: 100 }
+];
+
+const AURAS = [
+  { id: 'none', name: 'Без ауры', desc: 'Без дополнительных эффектов.', curr: 'coins', price: 0 },
+  { id: 'pulse', name: 'Неоновый импульс', desc: 'Пульсирующее голубое кольцо.', curr: 'coins', price: 200, color: '#00f3ff' },
+  { id: 'fire', name: 'Огненный вихрь', desc: 'Вращающиеся огненные сферы.', curr: 'coins', price: 800, color: '#ff5400' },
+  { id: 'storm', name: 'Грозовой разряд', desc: 'Электрическая дуга вокруг героя.', curr: 'crystals', price: 20, color: '#ffbe0b' },
+  { id: 'void', name: 'Орбита пустоты', desc: 'Тёмно-фиолетовые сферы.', curr: 'crystals', price: 75, color: '#9d4edd' },
+  { id: 'crimson', name: 'Алый шторм', desc: 'Вихрь рубиновой энергии.', curr: 'rubies', price: 15, color: '#ff0055' },
+  { id: 'nova', name: 'Алмазная сверхновая', desc: 'Яркие алмазные лучи.', curr: 'diamonds', price: 1, color: '#90e0ef' },
+  { id: 'divine', name: 'Сверхъестественный ореол', desc: 'Самая дорогая радужная аура.', curr: 'diamonds', price: 5, color: 'rainbow' }
+];
+
+const LOCATIONS = [
+  { id: 'city', name: 'Неон-Сити', mult: 1, curr: 'coins', price: 0, bg1: '#070812', bg2: '#111836', ground: '#00f3ff' },
+  { id: 'synth', name: 'Синтвейв-Шоссе', mult: 2, curr: 'coins', price: 500, bg1: '#180624', bg2: '#360b47', ground: '#ff007f' },
+  { id: 'reactor', name: 'Лавовый Реактор', mult: 3, curr: 'crystals', price: 25, bg1: '#1f0804', bg2: '#421208', ground: '#ff5400' },
+  { id: 'matrix', name: 'Цифровая Матрица', mult: 5, curr: 'rubies', price: 10, bg1: '#021406', bg2: '#073311', ground: '#00ff41' },
+  { id: 'citadel', name: 'Цитадель Богов', mult: 8, curr: 'diamonds', price: 10, bg1: '#1c1704', bg2: '#3d330a', ground: '#ffd700' },
+  { id: 'adminsrv', name: 'Сервер Админов', mult: 15, curr: 'diamonds', price: 100, bg1: '#14051c', bg2: '#2d0a40', ground: '#e0aaff' }
+];
+
+const AVATARS = [
+  { id: 'bot', icon: '🤖', name: 'Кибер-Бот', curr: 'coins', price: 0 },
+  { id: 'ninja', icon: '🥷', name: 'Неон-Ниндзя', reqLvl: 5 },
+  { id: 'dragon', icon: '🐉', name: 'Кибер-Дракон', reqLvl: 25 },
+  { id: 'crown', icon: '👑', name: 'Император', curr: 'rubies', price: 20 },
+  { id: 'abs500', icon: '🌌', name: 'Абсолют 500', reqLvl: 500 }
+];
+
+const PRESET_CLANS = [
+  { tag: 'NEON', name: 'Неоновые Призраки', lvl: 3, bonus: 1.5 },
+  { tag: 'CYBR', name: 'Кибер-Синдикат', lvl: 5, bonus: 2.0 },
+  { tag: 'GODS', name: 'Пантеон Алмазов', lvl: 8, bonus: 3.0 }
+];
+
+let state = JSON.parse(localStorage.getItem('cyberJumperV10')) || {
+  coins: 0, crystals: 0, rubies: 0, diamonds: 0,
+  lvl: 1, xp: 0, bestScore: 0,
+  unlockedSkins: ['neon'], eqSkin: 'neon',
+  unlockedAbilities: ['none'], eqAbility: 'none',
+  unlockedAuras: ['none'], eqAura: 'none',
+  unlockedLocs: ['city'], eqLoc: 'city',
+  unlockedAvatars: ['bot'], eqAvatar: 'bot',
+  clan: null
+};
+
+function saveState() {
+  localStorage.setItem('cyberJumperV10', JSON.stringify(state));
+  updateHUD();
+}
+
+function getCoinMultiplier() {
+  const loc = LOCATIONS.find(l => l.id === state.eqLoc) || LOCATIONS[0];
+  const clanMult = state.clan ? state.clan.bonus : 1;
+  return +(loc.mult * clanMult).toFixed(1);
+}
+
+function updateHUD() {
+  document.getElementById('cCoins').textContent = Math.floor(state.coins);
+  document.getElementById('cCrystals').textContent = state.crystals;
+  document.getElementById('cRubies').textContent = state.rubies;
+  document.getElementById('cDiamonds').textContent = state.diamonds;
+  document.getElementById('cMult').textContent = getCoinMultiplier();
+  document.getElementById('hudLvl').textContent = state.lvl;
+  document.getElementById('bestScore').textContent = Math.floor(state.bestScore);
+
+  const reqXp = state.lvl * 100;
+  document.getElementById('hudXpFill').style.width = Math.min(100, (state.xp / reqXp) * 100) + '%';
+
+  const av = AVATARS.find(a => a.id === state.eqAvatar) || AVATARS[0];
+  document.getElementById('hudAvatar').textContent = av.icon;
+  document.getElementById('hudClanTag').textContent = state.clan ? `[${state.clan.tag}]` : '';
+
+  const ab = ABILITIES.find(a => a.id === state.eqAbility) || ABILITIES[0];
+  document.getElementById('hudAbilityName').textContent = ab.name;
+
+  const isAdmin = state.eqAbility === 'admin_ab' || state.unlockedAbilities.includes('admin_ab');
+  document.getElementById('adminBtnHud').classList.toggle('hidden', !isAdmin);
+  document.getElementById('adminKeyHint').classList.toggle('hidden', !isAdmin);
+}
+
+function addXp(amount) {
+  state.xp += amount;
+  while (state.xp >= state.lvl * 100) {
+    state.xp -= state.lvl * 100;
+    state.lvl++;
+    checkLevelUnlocks();
+  }
+}
+
+function checkLevelUnlocks() {
+  SKINS.forEach(s => { if (s.reqLvl && state.lvl >= s.reqLvl && !state.unlockedSkins.includes(s.id)) state.unlockedSkins.push(s.id); });
+  AVATARS.forEach(a => { if (a.reqLvl && state.lvl >= a.reqLvl && !state.unlockedAvatars.includes(a.id)) state.unlockedAvatars.push(a.id); });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* Modals & Shop */
+let currentShopTab = 'skins';
+function openModal(id) {
+  paused = true;
+  document.querySelectorAll('.overlay').forEach(o => { if (o.id !== 'startOverlay') o.classList.add('hidden'); });
+  document.getElementById(id).classList.remove('hidden');
+  if (id === 'clanModal') renderClanModal();
+}
+function closeModals() {
+  document.querySelectorAll('.overlay').forEach(o => { if (o.id !== 'startOverlay') o.classList.add('hidden'); });
+  if (running) paused = false;
+}
+function openShop(tab) {
+  currentShopTab = tab;
+  openModal('shopModal');
+  switchShopTab(tab);
+}
+function switchShopTab(tab) {
+  currentShopTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  renderShop();
+}
+
+const CURR_ICONS = { coins: '🪙', crystals: '💎', rubies: '♦️', diamonds: '💠' };
+
+function renderShop() {
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+  let items = [], unlocked = [], eq = '', keyUnlocked = '', keyEq = '';
+
+  if (currentShopTab === 'skins') { items = SKINS; unlocked = state.unlockedSkins; eq = state.eqSkin; keyUnlocked = 'unlockedSkins'; keyEq = 'eqSkin'; }
+  if (currentShopTab === 'abilities') { items = ABILITIES; unlocked = state.unlockedAbilities; eq = state.eqAbility; keyUnlocked = 'unlockedAbilities'; keyEq = 'eqAbility'; }
+  if (currentShopTab === 'auras') { items = AURAS; unlocked = state.unlockedAuras; eq = state.eqAura; keyUnlocked = 'unlockedAuras'; keyEq = 'eqAura'; }
+  if (currentShopTab === 'locations') { items = LOCATIONS; unlocked = state.unlockedLocs; eq = state.eqLoc; keyUnlocked = 'unlockedLocs'; keyEq = 'eqLoc'; }
+  if (currentShopTab === 'avatars') { items = AVATARS; unlocked = state.unlockedAvatars; eq = state.eqAvatar; keyUnlocked = 'unlockedAvatars'; keyEq = 'eqAvatar'; }
+
+  items.forEach(item => {
+    const isOwned = unlocked.includes(item.id);
+    const isEq = eq === item.id;
+    const card = document.createElement('div');
+    card.className = 'card' + (isEq ? ' equipped' : '');
+
+    let priceStr = '';
+    if (item.reqLvl) priceStr = `Требуется: ${item.reqLvl} ур.`;
+    else if (item.price === 0) priceStr = 'Бесплатно';
+    else priceStr = `Цена: ${item.price} ${CURR_ICONS[item.curr]}`;
+
+    if (item.mult) priceStr += ` | Множитель x${item.mult}`;
+
+    card.innerHTML = `
+      <div>
+        <div class="card-title">${item.icon ? item.icon + ' ' : ''}${item.name}</div>
+        <div class="card-desc">${item.desc || ''}</div>
+      </div>
+      <div>
+        <div class="card-price">${priceStr}</div>
+        <button class="btn ${isEq ? 'btn-green' : (isOwned ? 'btn-cyan' : 'btn-gold')}" style="width:100%; margin-top:6px;">
+          ${isEq ? 'Выбрано' : (isOwned ? 'Выбрать' : (item.reqLvl ? 'Закрыто' : 'Купить'))}
+        </button>
+      </div>
+    `;
+
+    card.querySelector('button').onclick = () => {
+      if (isOwned) {
+        state[keyEq] = item.id;
+        saveState(); renderShop();
+      } else if (item.reqLvl) {
+        showToast(`Нужен ${item.reqLvl} уровень!`);
+      } else if (state[item.curr] >= item.price) {
+        state[item.curr] -= item.price;
+        state[keyUnlocked].push(item.id);
+        state[keyEq] = item.id;
+        saveState(); renderShop();
+        showToast(`Куплено: ${item.name}!`);
+      } else {
+        showToast('Недостаточно валюты!');
+      }
+    };
+    grid.appendChild(card);
+  });
+}
+
+function exchange(from, to, count) {
+  const avail = Math.floor(state[from] / 100);
+  if (avail <= 0) return showToast('Недостаточно ресурсов для обмена!');
+  const amount = count === -1 ? avail : Math.min(avail, count);
+  state[from] -= amount * 100;
+  state[to] += amount;
+  saveState();
+  showToast(`Обменяно: +${amount} ${CURR_ICONS[to]}`);
+}
+
+/* Clans */
+function renderClanModal() {
+  const box = document.getElementById('clanContent');
+  if (state.clan) {
+    box.innerHTML = `
+      <div class="card">
+        <div class="card-title">[${state.clan.tag}] ${state.clan.name} (Ур. ${state.clan.lvl})</div>
+        <div class="card-desc">Бонус к монетам: <b>x${state.clan.bonus}</b> | Казна: ${state.clan.bank || 0} 🪙</div>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button class="btn btn-gold" onclick="donateClan()">Внести 200 🪙 в казну</button>
+          <button class="btn btn-red" onclick="leaveClan()">Покинуть клан</button>
+        </div>
+      </div>
+    `;
+  } else {
+    let presetsHtml = PRESET_CLANS.map((c, idx) => `
+      <div class="exchange-row" style="margin-top:8px;">
+        <div><b>[${c.tag}] ${c.name}</b> <span style="color:#06d6a0;">(Бонус x${c.bonus})</span></div>
+        <button class="btn btn-cyan" onclick="joinPresetClan(${idx})">Вступить</button>
+      </div>
+    `).join('');
+    box.innerHTML = `
+      <div class="card">
+        <div class="card-title">Создать свой клан (500 🪙)</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input class="input-box" id="cTag" maxlength="4" placeholder="Тег (4 буквы)" style="width:130px;">
+          <input class="input-box" id="cName" maxlength="20" placeholder="Название клана" style="flex:1;">
+          <button class="btn btn-gold" onclick="createClan()">Создать</button>
+        </div>
+      </div>
+      <div style="margin-top:10px; font-weight:700;">Или вступить в существующий:</div>
+      ${presetsHtml}
+    `;
+  }
+}
+function createClan() {
+  const tag = document.getElementById('cTag').value.trim().toUpperCase();
+  const name = document.getElementById('cName').value.trim();
+  if (!tag || !name) return showToast('Введите тег и название!');
+  if (state.coins < 500) return showToast('Нужно 500 монет!');
+  state.coins -= 500;
+  state.clan = { tag, name, lvl: 1, bonus: 1.5, bank: 0 };
+  saveState(); renderClanModal();
+}
+function joinPresetClan(idx) {
+  state.clan = { ...PRESET_CLANS[idx], bank: 1000 };
+  saveState(); renderClanModal();
+}
+function donateClan() {
+  if (state.coins < 200) return showToast('Нужно 200 монет!');
+  state.coins -= 200;
+  state.clan.bank = (state.clan.bank || 0) + 200;
+  if (state.clan.bank >= state.clan.lvl * 500) {
+    state.clan.lvl++;
+    state.clan.bonus = +(state.clan.bonus + 0.5).toFixed(1);
+    showToast('Уровень клана повышен!');
+  }
+  saveState(); renderClanModal();
+}
+function leaveClan() {
+  state.clan = null;
+  saveState(); renderClanModal();
+}
+
+/* Admin Cheat Functions */
+let permGodMode = false;
+function toggleCheatMenu() {
+  const isAdmin = state.eqAbility === 'admin_ab' || state.unlockedAbilities.includes('admin_ab');
+  if (!isAdmin) return;
+  const m = document.getElementById('cheatModal');
+  if (m.classList.contains('hidden')) openModal('cheatModal');
+  else closeModals();
+}
+function cheatCurrency(curr, amt) {
+  state[curr] += amt;
+  saveState();
+  showToast(`+${amt} ${CURR_ICONS[curr]}`);
+}
+function cheatLevel(amt) {
+  if (amt === 500) state.lvl = 500;
+  else state.lvl += amt;
+  checkLevelUnlocks();
+  saveState();
+  showToast(`Уровень: ${state.lvl}`);
+}
+function toggleGodToggle() {
+  permGodMode = !permGodMode;
+  document.getElementById('godToggleLbl').textContent = permGodMode ? 'ВКЛ' : 'ВЫКЛ';
+}
+
+/* Game Engine */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let running = false, paused = false, score = 0, speed = 6, frame = 0;
+
+const player = { x: 110, y: 0, w: 36, h: 36, vy: 0, jumps: 0, squash: 0 };
+let obstacles = [], coinsList = [], particles = [];
+
+// Active Ability Timers (in seconds)
+let abShieldTimer = 0;
+let abInvisTimer = 0;
+let abDashTimer = 0;
+let abNoObsTimer = 0;
+let abCooldown = 0;
+
+function resize() {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function getGroundY() { return canvas.height - 70; }
+
+function startGame() {
+  document.getElementById('startOverlay').classList.add('hidden');
+  closeModals();
+  running = true; paused = false;
+  score = 0; speed = 6.5; frame = 0;
+  obstacles = []; coinsList = []; particles = [];
+  player.y = getGroundY() - player.h;
+  player.vy = 0; player.jumps = 0;
+  abShieldTimer = 0; abInvisTimer = 0; abDashTimer = 0; abNoObsTimer = 0; abCooldown = 0;
+}
+
+function jump() {
+  if (!running || paused) return;
+  if (player.jumps < 2) {
+    player.vy = -13.5;
+    player.jumps++;
+    for (let i = 0; i < 8; i++) {
+      particles.push({ x: player.x + 18, y: player.y + 36, vx: (Math.random() - 0.5) * 4, vy: Math.random() * 3, life: 20, color: '#00f3ff' });
+    }
+  }
+}
+
+function activateAbility() {
+  if (!running || paused) return;
+  const ab = state.eqAbility;
+  if (ab === 'none') return showToast('Способность не выбрана!');
+  if (abCooldown > 0) return showToast(`Перезарядка: ${Math.ceil(abCooldown)}с`);
+
+  if (ab === 'dash') {
+    abDashTimer = 1.5; abShieldTimer = 1.5; abCooldown = 5;
+    showToast('⚡ РЫВОК!');
+  } else if (ab === 'shield') {
+    abShieldTimer = 10; abCooldown = 14;
+    showToast('🛡️ ЩИТ НА 10 СЕК!');
+  } else if (ab === 'invis') {
+    abInvisTimer = 15; abShieldTimer = 15; abCooldown = 18;
+    showToast('👻 НЕВИДИМОСТЬ И ЩИТ НА 15 СЕК!');
+  } else if (ab === 'god_ab') {
+    abDashTimer = 3; abInvisTimer = 15; abShieldTimer = 15; abCooldown = 16;
+    showToast('👑 РЕЖИМ БОГА АКТИВИРОВАН!');
+  } else if (ab === 'hacker') {
+    abNoObsTimer = 30; abDashTimer = 3; abInvisTimer = 30; abShieldTimer = 30; abCooldown = 32;
+    obstacles = [];
+    showToast('💻 ХАКЕР: ПРЕПЯТСТВИЯ УДАЛЕНЫ НА 30 СЕК!');
+  } else if (ab === 'admin_ab') {
+    abNoObsTimer = 30; abDashTimer = 4; abInvisTimer = 30; abShieldTimer = 30; abCooldown = 10;
+    obstacles = [];
+    showToast('🔥 РЕЖИМ АДМИНА АКТИВИРОВАН!');
+  }
+}
+
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.code === 'Space' || k === 'w' || k === 'ц' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    jump();
+  }
+  // Клавиша У (русская У или латинская E)
+  if (k === 'у' || k === 'e') {
+    activateAbility();
+  }
+  // Клавиша F (или русская А на той же клавише)
+  if (k === 'f' || k === 'а') {
+    toggleCheatMenu();
+  }
+});
+canvas.addEventListener('mousedown', jump);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); jump(); });
+
+function spawnObstacle() {
+  if (abNoObsTimer > 0) return;
+  const gY = getGroundY();
+  const types = ['spike', 'drone', 'laserGate', 'saw', 'plasmaWall'];
+  const type = types[Math.floor(Math.random() * types.length)];
+
+  if (type === 'spike') {
+    obstacles.push({ type, x: canvas.width + 30, y: gY - 36, w: 32, h: 36 });
+  } else if (type === 'drone') {
+    obstacles.push({ type, x: canvas.width + 30, y: gY - 82, w: 42, h: 28, phase: Math.random() * 6 });
+  } else if (type === 'laserGate') {
+    // Высокий лазерный барьер с просветом или требующий двойного прыжка
+    obstacles.push({ type, x: canvas.width + 30, y: gY - 68, w: 22, h: 68 });
+  } else if (type === 'saw') {
+    // Катящаяся неоновая пила быстрее обычной скорости
+    obstacles.push({ type, x: canvas.width + 30, y: gY - 38, w: 38, h: 38, rot: 0, extraSpeed: 2.5 });
+  } else if (type === 'plasmaWall') {
+    // Двойной блок с плазмой
+    obstacles.push({ type, x: canvas.width + 30, y: gY - 44, w: 54, h: 44 });
+  }
+}
+
+function spawnCoins() {
+  const gY = getGroundY();
+  const baseY = gY - 45 - Math.random() * 75;
+  for (let i = 0; i < 3; i++) {
+    coinsList.push({ x: canvas.width + 40 + i * 38, y: baseY, r: 11 });
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  if (!running || paused) return;
+  frame++;
+
+  // Timers
+  if (abShieldTimer > 0) abShieldTimer = Math.max(0, abShieldTimer - dt);
+  if (abInvisTimer > 0) abInvisTimer = Math.max(0, abInvisTimer - dt);
+  if (abDashTimer > 0) abDashTimer = Math.max(0, abDashTimer - dt);
+  if (abNoObsTimer > 0) abNoObsTimer = Math.max(0, abNoObsTimer - dt);
+  if (abCooldown > 0) abCooldown = Math.max(0, abCooldown - dt);
+
+  const stateEl = document.getElementById('hudAbilityState');
+  if (abShieldTimer > 0 || abNoObsTimer > 0) {
+    const maxT = Math.max(abShieldTimer, abNoObsTimer);
+    stateEl.textContent = `Активно: ${maxT.toFixed(1)} сек.`;
+    stateEl.style.color = '#06d6a0';
+  } else if (abCooldown > 0) {
+    stateEl.textContent = `Перезарядка: ${abCooldown.toFixed(1)} сек.`;
+    stateEl.style.color = '#ff4d6d';
+  } else {
+    stateEl.textContent = 'Готово (нажми У)';
+    stateEl.style.color = '#ffd000';
+  }
+
+  const curSpeed = speed + (abDashTimer > 0 ? 9 : 0);
+  speed = Math.min(16, 6.5 + score * 0.0015);
+  score += curSpeed * dt * 10;
+
+  // Physics
+  const gY = getGroundY();
+  player.vy += 0.68;
+  player.y += player.vy;
+  if (player.y >= gY - player.h) {
+    player.y = gY - player.h;
+    player.vy = 0;
+    player.jumps = 0;
+  }
+
+  // Spawns
+  if (frame % Math.max(42, Math.floor(95 - speed * 3)) === 0) spawnObstacle();
+  if (frame % 75 === 0) spawnCoins();
+
+  // Coins
+  for (let i = coinsList.length - 1; i >= 0; i--) {
+    const c = coinsList[i];
+    c.x -= curSpeed;
+    if (Math.hypot((player.x + 18) - c.x, (player.y + 18) - c.y) < 32) {
+      const gained = Math.round(1 * getCoinMultiplier());
+      state.coins += gained;
+      addXp(15);
+      saveState();
+      coinsList.splice(i, 1);
+      continue;
+    }
+    if (c.x < -30) coinsList.splice(i, 1);
+  }
+
+  // Obstacles
+  const invulnerable = abShieldTimer > 0 || abInvisTimer > 0 || abDashTimer > 0 || permGodMode;
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    o.x -= (curSpeed + (o.extraSpeed || 0));
+    if (o.type === 'drone') o.y += Math.sin(frame * 0.1 + o.phase) * 1.4;
+    if (o.type === 'saw') o.rot += 0.2;
+
+    if (player.x + 6 < o.x + o.w - 4 && player.x + player.w - 6 > o.x + 4 &&
+        player.y + 6 < o.y + o.h - 4 && player.y + player.h - 6 > o.y + 4) {
+      if (invulnerable) {
+        obstacles.splice(i, 1);
+        continue;
+      } else {
+        gameOver();
+        return;
+      }
+    }
+    if (o.x + o.w < -40) obstacles.splice(i, 1);
+  }
+
+  // Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function gameOver() {
+  running = false;
+  if (score > state.bestScore) state.bestScore = score;
+  addXp(Math.floor(score / 10));
+  saveState();
+  document.getElementById('overlayTitle').textContent = 'ИГРА ОКОНЧЕНА';
+  document.getElementById('lastScore').textContent = Math.floor(score);
+  document.getElementById('bestScore').textContent = Math.floor(state.bestScore);
+  document.getElementById('startOverlay').classList.remove('hidden');
+}
+
+function draw() {
+  const loc = LOCATIONS.find(l => l.id === state.eqLoc) || LOCATIONS[0];
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0, loc.bg1);
+  grad.addColorStop(1, loc.bg2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const gY = getGroundY();
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  const offset = (frame * 3) % 50;
+  for (let x = -offset; x < canvas.width; x += 50) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, gY); ctx.stroke();
+  }
+
+  // Ground
+  ctx.fillStyle = '#090d21';
+  ctx.fillRect(0, gY, canvas.width, canvas.height - gY);
+  ctx.strokeStyle = loc.ground;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, gY); ctx.lineTo(canvas.width, gY); ctx.stroke();
+
+  // Coins
+  coinsList.forEach(c => {
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 2; ctx.stroke();
+  });
+
+  // Obstacles
+  obstacles.forEach(o => {
+    if (o.type === 'spike') {
+      ctx.fillStyle = '#ff0055';
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y + o.h);
+      ctx.lineTo(o.x + o.w / 2, o.y);
+      ctx.lineTo(o.x + o.w, o.y + o.h);
+      ctx.closePath(); ctx.fill();
+    } else if (o.type === 'drone') {
+      ctx.fillStyle = '#ff9e00';
+      ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(o.x + 6, o.y + 8, 10, 6);
+    } else if (o.type === 'laserGate') {
+      ctx.fillStyle = '#ff2a6d';
+      ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(o.x + 8, o.y + 4, 6, o.h - 8);
+    } else if (o.type === 'saw') {
+      ctx.save();
+      ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
+      ctx.rotate(o.rot);
+      ctx.fillStyle = '#e0aaff';
+      ctx.beginPath(); ctx.arc(0, 0, o.w / 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ff007f'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.restore();
+    } else if (o.type === 'plasmaWall') {
+      ctx.fillStyle = '#7209b7';
+      ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.strokeStyle = '#00f3ff'; ctx.lineWidth = 2;
+      ctx.strokeRect(o.x + 3, o.y + 3, o.w - 6, o.h - 6);
+    }
+  });
+
+  // Draw Aura
+  drawAura();
+
+  // Draw Player
+  drawPlayer();
+
+  // Shield Bubble
+  if (abShieldTimer > 0 || permGodMode) {
+    ctx.strokeStyle = '#00f3ff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 30, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Particles
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 4, 4);
+  });
+
+  // Score
+  if (running) {
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px Segoe UI';
+    ctx.fillText(`Счёт: ${Math.floor(score)}`, 18, 34);
+  }
+}
+
+function drawAura() {
+  if (state.eqAura === 'none') return;
+  const aura = AURAS.find(a => a.id === state.eqAura);
+  if (!aura) return;
+  const cx = player.x + player.w / 2;
+  const cy = player.y + player.h / 2;
+  ctx.save();
+  ctx.strokeStyle = aura.color === 'rainbow' ? `hsl(${(frame * 6) % 360}, 100%, 60%)` : aura.color;
+  ctx.lineWidth = 3;
+  const rad = 26 + Math.sin(frame * 0.15) * 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const skin = SKINS.find(s => s.id === state.eqSkin) || SKINS[0];
+  ctx.save();
+  if (abInvisTimer > 0) ctx.globalAlpha = 0.35;
+
+  const x = player.x, y = player.y, w = player.w, h = player.h;
+
+  if (skin.id === 'lava' || skin.id === 'water') {
+    const spread = Math.sin(frame * 0.25) * 6;
+    ctx.fillStyle = skin.color;
+    ctx.fillRect(x - spread / 2, y + 6, w + spread, h - 6);
+  } else if (skin.id === 'dino') {
+    ctx.fillStyle = '#8d99ae';
+    ctx.fillRect(x + 6, y, 22, 26);
+    ctx.fillRect(x + 14, y - 6, 18, 12);
+    const leg = Math.sin(frame * 0.4) * 4;
+    ctx.fillRect(x + 8, y + 26, 6, 10 + leg);
+    ctx.fillRect(x + 20, y + 26, 6, 10 - leg);
+  } else if (skin.id === 'ruby' || skin.id === 'emerald' || skin.id === 'diamond') {
+    ctx.fillStyle = skin.color;
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y);
+    ctx.lineTo(x + w, y + h / 2);
+    ctx.lineTo(x + w / 2, y + h);
+    ctx.lineTo(x, y + h / 2);
+    ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle = skin.id === 'admin' ? `hsl(${(frame * 8) % 360}, 100%, 55%)` : skin.color;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    if (skin.id === 'god' || skin.id === 'admin') {
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(x + 6, y - 8, w - 12, 5);
+    }
+  }
+  ctx.restore();
+}
+
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
